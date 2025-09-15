@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:my_app/Database/notes_database.dart';
+import 'package:my_app/Screens/notes_dialouge.dart';
 
 class NotesScreen extends StatefulWidget {
   const NotesScreen({super.key});
@@ -18,10 +19,61 @@ class _NotesScreenState extends State<NotesScreen> {
   }
 
   Future<void> fetchNotes() async {
-    final fetchNotes = await NotesDatabase.instance.getNotes();
+    final fetchedNotes = await NotesDatabase.instance.getNotes();
     setState(() {
-      notes = fetchNotes;
+      notes = fetchedNotes;
     });
+  }
+
+  final List<Color> noteColors = [
+    const Color(0xFFFFF9C4), // Light Yellow
+    const Color(0xFFFFCCBC), // Light Orange
+    const Color(0xFFB2EBF2), // Light Cyan
+    const Color(0xFFC8E6C9), // Light Green
+    const Color(0xFFD1C4E9), // Light Purple
+    const Color(0xFFFFCDD2), // Light Pink
+    const Color(0xFFDCEDC8), // Light Lime
+    const Color(0xFFFFF176), // Yellow
+  ];
+
+  void showNoteDialog({
+    int? id,
+    String? title,
+    String? content,
+    int colorIndex = 0,
+  }) {
+    showDialog(
+      context: context,
+      builder: (dialogContext) {
+        return NoteDialog(
+          colorIndex: colorIndex,
+          noteColors: noteColors,
+          noteId: id,
+          title: title,
+          content: content,
+          onNoteSaved:
+              (newTitle, newDescription, newColorIndex, currentDate) async {
+            if (id == null) {
+              await NotesDatabase.instance.addNote(
+                newTitle,
+                newDescription,
+                currentDate,
+                newColorIndex,
+              );
+            } else {
+              await NotesDatabase.instance.updateNote(
+                newTitle,
+                newDescription,
+                currentDate,
+                newColorIndex,
+                id,
+              );
+            }
+            fetchNotes();
+          },
+        );
+      },
+    );
   }
 
   @override
@@ -39,11 +91,12 @@ class _NotesScreenState extends State<NotesScreen> {
           ),
         ),
       ),
-      floatingActionButton:
-      FloatingActionButton(
-          onPressed: (){},
+      floatingActionButton: FloatingActionButton(
+        onPressed: () {
+          showNoteDialog();
+        },
         backgroundColor: Colors.white,
-        child: Icon(Icons.add, color: Colors.black87,),
+        child: const Icon(Icons.add, color: Colors.black87),
       ),
       body: notes.isEmpty
           ? Center(
@@ -68,19 +121,66 @@ class _NotesScreenState extends State<NotesScreen> {
         ),
       )
           : Padding(
-          padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(16),
         child: GridView.builder(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 2,
-              crossAxisSpacing: 16,
-                mainAxisSpacing: 16,
-                childAspectRatio: 8.85
-
-            ),
-            itemCount: notes.length,
-            itemBuilder: (context , index){
-              final note = notes[index];
-            }
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+            childAspectRatio: 0.85,
+          ),
+          itemCount: notes.length,
+          itemBuilder: (context, index) {
+            final note = notes[index];
+            return Container(
+              decoration: BoxDecoration(
+                color: noteColors[note['colorIndex'] ?? 0],
+                borderRadius: BorderRadius.circular(16),
+              ),
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    note['title'] ?? 'Untitled',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.bold,
+                      fontSize: 16,
+                      color: Colors.black87,
+                    ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    note['content'] ?? '',
+                    style: const TextStyle(
+                      fontSize: 14,
+                      color: Colors.black54,
+                    ),
+                    maxLines: 4,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                  const Spacer(),
+                  Align(
+                    alignment: Alignment.bottomRight,
+                    child: IconButton(
+                      icon: const Icon(Icons.edit,
+                          size: 20, color: Colors.black87),
+                      onPressed: () {
+                        showNoteDialog(
+                          id: note['id'],
+                          title: note['title'],
+                          content: note['content'],
+                          colorIndex: note['colorIndex'] ?? 0,
+                        );
+                      },
+                    ),
+                  )
+                ],
+              ),
+            );
+          },
         ),
       ),
     );
